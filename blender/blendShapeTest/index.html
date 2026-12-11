@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>美卡头像 · 表情试验</title>
+<style>
+  :root{color-scheme:dark;background:#121820;color:#efe9e0;font:16px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+  *{box-sizing:border-box}body{margin:auto;max-width:1140px;padding:28px}
+  h1{font-size:clamp(26px,6vw,48px);margin:8px 0}h2{margin-bottom:.5em}
+  a{color:#f2bd91}p,figcaption{color:#cbd2dc}
+  video,img{width:100%;display:block;border-radius:12px;background:#394858}
+  video{max-width:560px;margin:auto}figure{margin:0}figcaption{margin:.4rem 0 0}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .grid img{aspect-ratio:1;object-fit:contain}
+  section{margin:32px 0}.links{display:flex;gap:1.3rem;flex-wrap:wrap}
+  @media(max-width:650px){body{padding:16px}.grid{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<main>
+  <h1>美卡头像表情试验</h1>
+  <p>用户提供的同一个头像，演绎两张表情图。微妙的坏笑在前，夸张的大哭在后。</p>
+  <video src="renders/expression_preview.mp4" poster="renders/cycles_grin.png" controls loop muted playsinline preload="metadata"></video>
+  <p class="links"><a href="expressions_realtime.blend">EEVEE 浏览工程</a><a href="expressions_cycles.blend">Cycles 成片工程</a><a href="research/face_anchor_editor.html">标注面部锚点</a><a href="README.md">时间轴与修改说明</a></p>
+  <section>
+    <h2>坏笑 · 第 12 帧</h2>
+    <div class="grid">
+      <figure><img src="references/01_grin.jpg" alt="用户提供的坏笑参考图"><figcaption>表情参考</figcaption></figure>
+      <figure><img src="renders/cycles_grin.png" alt="目标头像的坏笑正面"><figcaption>正面渲染</figcaption></figure>
+      <figure><img src="renders/cycles_grin_quarter.png" alt="目标头像的坏笑从侧前方看"><figcaption>四分之三视角</figcaption></figure>
+    </div>
+  </section>
+  <section>
+    <h2>大哭 · 第 47 帧</h2>
+    <div class="grid">
+      <figure><img src="references/02_cry.jpg" alt="用户提供的大哭参考图"><figcaption>表情参考</figcaption></figure>
+      <figure><img src="renders/cycles_cry.png" alt="目标头像哭泣正面"><figcaption>正面渲染</figcaption></figure>
+      <figure><img src="renders/cycles_cry_quarter.png" alt="目标头像哭泣从侧前方看"><figcaption>四分之三视角</figcaption></figure>
+    </div>
+  </section>
+</main>
+</html>

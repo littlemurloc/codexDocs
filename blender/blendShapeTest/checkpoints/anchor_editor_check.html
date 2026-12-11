@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>面部锚点标注 · 美卡头像</title>
+<style>
+:root{color-scheme:dark;--bg:#12171e;--panel:#1b242f;--line:#344454;--text:#f5f4f0;--muted:#b4c3d1;--accent:#9ce9ce;font:15px/1.55 "Microsoft YaHei","Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}main{max-width:1450px;margin:auto;padding:24px clamp(16px,3vw,44px) 40px}
+header{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,38px);letter-spacing:.02em}h2{font-size:18px}p{color:var(--muted)}
+.buttons,.tabs,.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,a.button{border:1px solid var(--line);color:var(--text);background:#243141;border-radius:8px;padding:7px 13px;cursor:pointer;font:inherit;text-decoration:none}
+button:hover,a.button:hover{background:#314357}button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);color:#112920;border-color:var(--accent);font-weight:bold}
+:focus-visible{outline:2px solid #a4f4da;outline-offset:2px}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:14px;align-items:start}
+.panel{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.tabs{padding:12px 14px;border-bottom:1px solid var(--line)}
+.tabs button{padding:5px 10px;display:inline-flex;align-items:center;gap:7px}
+.tabs button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:#203c37}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--color);flex:none}
+.toolbar{padding:8px 14px;justify-content:space-between}.toolbar span{color:var(--muted)}
+.toolbar button{padding:3px 9px}.zoom{display:flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
+.view{max-height:min(80vh,860px);overflow:auto;background:#394858}
+#board{display:block;width:100%;height:auto;aspect-ratio:1;touch-action:none;user-select:none}
+.chain{fill:none;stroke:var(--color);stroke-width:1.65;stroke-opacity:.74;pointer-events:none;vector-effect:non-scaling-stroke}
+.handle{cursor:grab;outline:none}.handle:active{cursor:grabbing}
+.handle .halo{fill:#0e1922;fill-opacity:.8;stroke:var(--color);stroke-width:2;vector-effect:non-scaling-stroke}
+.handle.confirmed .halo{fill:var(--color);fill-opacity:1}
+.handle.active .halo,.handle:focus-visible .halo{stroke:#fff;stroke-width:3.4}
+.handle text{fill:white;pointer-events:none;font-weight:700;paint-order:stroke;stroke:#0c141d;stroke-width:3;stroke-linejoin:round}
+.side{padding:14px;display:grid;gap:14px}.side-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#progress,#coords{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
+#list{max-height:235px;overflow:auto;display:grid;gap:5px;padding:3px}
+.point-row{display:flex;justify-content:space-between;text-align:left;gap:10px;padding:5px 10px}
+.point-row[aria-current=true]{background:#304850;border-color:#84c9ba}
+.point-row small{color:var(--muted);white-space:nowrap}.point-row small.done{color:var(--accent)}
+.selected{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:7px}
+label{display:block}textarea{width:100%;min-height:55px;resize:vertical;border-radius:8px;border:1px solid var(--line);background:#111b25;color:var(--text);padding:8px;font:inherit}
+details{border-top:1px solid var(--line);padding-top:10px}summary{cursor:pointer}details img{width:100%;display:block;border-radius:9px;margin-top:8px}
+#status{font-size:13px;min-height:1.5em;color:var(--accent)}.hint{font-size:13px}.footer{margin-top:13px}
+@media(max-width:850px){.workspace{grid-template-columns:1fr}.view{max-height:68vh}#list{max-height:180px}}
+</style>
+<main>
+  <header>
+    <div><h1>面部锚点标注</h1><p>拖动图上的点，或选中点后点击正确位置。只需确认你想修正的部位。</p></div>
+    <div class="buttons">
+      <button type="button" id="import">导入 JSON</button>
+      <button type="button" id="export" class="primary">导出 JSON</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+  <div class="workspace">
+    <section class="panel" aria-label="头像标注画布">
+      <nav class="tabs" id="groups" aria-label="面部区域"></nav>
+      <div class="toolbar">
+        <span>中性正面 · 左右按角色自身</span>
+        <div class="zoom" aria-label="缩放">
+          <button type="button" id="minus" aria-label="缩小">−</button>
+          <span id="zoom-value"></span>
+          <button type="button" id="plus" aria-label="放大">＋</button>
+          <button type="button" id="fit">适合窗口</button>
+        </div>
+      </div>
+      <div class="view" id="view">
+        <svg id="board" viewBox="0 0 800 800" role="group" aria-label="现有 FBX 的中性正面，可拖动面部点">
+          <image id="front-image" href="../renders/01_face_close.png" width="800" height="800" pointer-events="none"/>
+          <g id="lines"></g><g id="handles"></g>
+        </svg>
+      </div>
+    </section>
+    <aside class="panel side" aria-label="锚点选项">
+      <div class="side-head"><h2 id="group-title">眼睑</h2><span id="progress"></span></div>
+      <p id="group-hint" class="hint"></p>
+      <div id="list" aria-label="当前区域的锚点"></div>
+      <section class="selected" aria-labelledby="point-title">
+        <div class="side-head"><h2 id="point-title"></h2><span id="coords"></span></div>
+        <div class="buttons">
+          <button type="button" id="confirm">确认此点</button>
+          <button type="button" id="reset">恢复此点</button>
+        </div>
+        <label class="hint" for="note">此点备注</label>
+        <textarea id="note" maxlength="300" placeholder="例如：落在睑缘，不取睫毛尖"></textarea>
+        <label class="hint" for="project-note">整体备注</label>
+        <textarea id="project-note" maxlength="2000" placeholder="例如：坏笑时画面右侧的嘴角提得更高"></textarea>
+      </section>
+      <details>
+        <summary>查看中性侧面参考</summary>
+        <img src="../renders/01_axis_1.png" alt="同一 FBX 的中性侧面 Blender 渲染">
+        <p class="hint">侧面用于理解深度，页面标注记录正面可见位置。</p>
+      </details>
+      <p id="status" role="status"></p>
+    </aside>
+  </div>
+  <p class="footer hint">优先标内外眼角、上下睑缘、嘴角和唇缝。可用方向键微调，按住 Shift 每次移动 5 像素。草稿保存在当前浏览器，导出后可继续导入修改。</p>
+</main>
+<script>
+"use strict";
+const groups = [
+  {id:"lids", label:"眼睑", color:"#91eac2", hint:"沿眼皮与眼球交界标。内外眼角是上下眼皮相接处。", paths:[
+    ["eye_inner_R","lid_upper_R","eye_outer_R","lid_lower_R","eye_inner_R"],
+    ["eye_inner_L","lid_upper_L","eye_outer_L","lid_lower_L","eye_inner_L"]], points:[
+    ["eye_inner_R","右眼内眼角",320,357],["lid_upper_R","右上睑中央",255,300],
+    ["eye_outer_R","右眼外眼角",183,341],["lid_lower_R","右下睑中央",253,381],
+    ["eye_inner_L","左眼内眼角",482,357],["lid_upper_L","左上睑中央",545,297],
+    ["eye_outer_L","左眼外眼角",619,338],["lid_lower_L","左下睑中央",550,381]]},
+  {id:"lips", label:"嘴唇和嘴角", color:"#88e4f5", hint:"标皮肤与嘴唇的轮廓以及两唇相接处；嘴角用共同的端点。", paths:[
+    ["mouth_corner_R","lip_upper_peak_R","lip_upper_center","lip_upper_peak_L","mouth_corner_L"],
+    ["mouth_corner_R","lip_seam_R","lip_seam_center","lip_seam_L","mouth_corner_L"],
+    ["mouth_corner_R","lip_lower_R","lip_lower_center","lip_lower_L","mouth_corner_L"]], points:[
+    ["mouth_corner_R","右嘴角",303,551],["mouth_corner_L","左嘴角",498,549],
+    ["lip_upper_peak_R","右唇峰",378,527],["lip_upper_center","上唇中央凹点",400,532],["lip_upper_peak_L","左唇峰",422,527],
+    ["lip_seam_R","右侧唇缝",349,555],["lip_seam_center","唇缝中央",400,560],["lip_seam_L","左侧唇缝",452,553],
+    ["lip_lower_R","右下唇外缘",353,583],["lip_lower_center","下唇外缘中央",400,593],["lip_lower_L","左下唇外缘",448,581]]},
+  {id:"brows", label:"眉毛", color:"#f6cf78", hint:"沿眉毛主体走向标眉头、眉峰、眉尾。被头发遮住的点可留待确认。", paths:[
+    ["brow_inner_R","brow_peak_R","brow_tail_R"],["brow_inner_L","brow_peak_L","brow_tail_L"]], points:[
+    ["brow_inner_R","右眉头",335,247],["brow_peak_R","右眉峰",274,219],["brow_tail_R","右眉尾",222,228],
+    ["brow_inner_L","左眉头",462,245],["brow_peak_L","左眉峰",544,213],["brow_tail_L","左眉尾",605,226]]},
+  {id:"eyes", label:"虹膜", color:"#b1bdfd", hint:"标可见的虹膜中心。这个点用于脸上定位，眼球旋转的三维中心需另拟合。", paths:[], points:[
+    ["iris_R","右虹膜中心",270,338],["iris_L","左虹膜中心",530,332]]},
+  {id:"cheeks", label:"脸颊", color:"#ffacd1", hint:"标你希望提颊变形最明显的位置。通常在眼睛外下方、笑起来最饱满的部位。", paths:[], points:[
+    ["cheek_R","右苹果肌中心",217,441],["cheek_L","左苹果肌中心",584,445]]},
+  {id:"jaw", label:"下颌轮廓", color:"#f0dda3", hint:"标正面可见的下颌轮廓。下颌转轴在脸内，后续会用侧视几何确认。", paths:[
+    ["jaw_contour_R","chin_tip","jaw_contour_L"]], points:[
+    ["jaw_contour_R","右下颌轮廓",229,594],["chin_tip","下巴轮廓最低点",402,681],["jaw_contour_L","左下颌轮廓",570,598]]}
+];
+const seed = Object.fromEntries(groups.flatMap(group => group.points.map(([id,label,x,y]) => [id,{id,label,x,y}])));
+const fresh = () => Object.fromEntries(Object.values(seed).map(p => [p.id,{x:p.x,y:p.y,confirmed:false,note:""}]));
+const imageId = "blendshapeTest-neutral-front-800";
+const storageKey = "blendShapeTest.faceAnchors.v1";
+const $ = id => document.getElementById(id);
+const svg = (tag, attrs = {}) => {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key,value] of Object.entries(attrs)) el.setAttribute(key,value);
+  return el;
+};
+const labels = Object.fromEntries(groups.flatMap(group => group.points.map(([id,label]) => [id,label])));
+let points = fresh(), projectNote = "", activeGroup = groups[0], active = activeGroup.points[0][0];
+let zoom = 1, drag = null, storageOK = true;
+function payload() {
+  return {
+    schema:"blender-face-anchors/v1", image:{id:imageId,path:"renders/01_face_close.png",width:800,height:800,origin:"top-left"},
+    view:{id:"neutral_front",projection:"ORTHO",camera_location:[0,-3,.635],target:[0,-.1,.635],ortho_scale:.63},
+    coordinate_unit:"image_px", side_convention:"character", notes:projectNote,
+    anchors:groups.flatMap(group => group.points.map(([id]) => ({id,group:group.id,label:labels[id],...points[id]})))
+  };
+}
+function applyData(data) {
+  if (data?.schema !== "blender-face-anchors/v1" || data.image?.id !== imageId ||
+      data.image.width !== 800 || data.image.height !== 800 || !Array.isArray(data.anchors)) {
+    throw new Error("这份 JSON 与当前头像底图不匹配。");
+  }
+  const next = fresh(), used = new Set();
+  for (const p of data.anchors) {
+    if (!p || !Object.hasOwn(seed,p.id) || used.has(p.id) ||
+        !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x < 0 || p.x > 800 || p.y < 0 || p.y > 800 ||
+        typeof p.confirmed !== "boolean") throw new Error("JSON 中有未知、重复或越界的锚点。");
+    next[p.id] = {x:p.x,y:p.y,confirmed:p.confirmed,note:typeof p.note === "string" ? p.note.slice(0,300) : ""};
+    used.add(p.id);
+  }
+  points = next;
+  projectNote = typeof data.notes === "string" ? data.notes.slice(0,2000) : "";
+}
+function message(text) { $("status").textContent = text; }
+function save() {
+  try { localStorage.setItem(storageKey,JSON.stringify(payload())); }
+  catch { storageOK = false; }
+  if (!storageOK) message("浏览器未保存本地草稿。请导出 JSON 留存。");
+}
+function move(id, x, y) {
+  points[id].x = Math.round(Math.min(800,Math.max(0,x))*10)/10;
+  points[id].y = Math.round(Math.min(800,Math.max(0,y))*10)/10;
+  points[id].confirmed = true;
+}
+function drawSelection() {
+  const p = points[active];
+  $("point-title").textContent = labels[active];
+  $("coords").textContent = `x ${p.x.toFixed(1)} · y ${p.y.toFixed(1)}`;
+  $("note").value = p.note;
+  $("confirm").textContent = p.confirmed ? "取消确认" : "确认此点";
+  $("progress").textContent = `${Object.values(points).filter(p => p.confirmed).length}/${Object.keys(seed).length} 已确认`;
+  for (const row of $("list").children) {
+    row.setAttribute("aria-current",String(row.dataset.id === active));
+    const done = Boolean(points[row.dataset.id].confirmed);
+    row.lastChild.textContent = done ? "已确认" : "待确认";
+    row.lastChild.classList.toggle("done",done);
+  }
+}
+function drawPositions() {
+  for (const handle of $("handles").children) {
+    const p = points[handle.dataset.id];
+    handle.setAttribute("transform",`translate(${p.x} ${p.y})`);
+    handle.classList.toggle("active",handle.dataset.id === active);
+    handle.classList.toggle("confirmed",p.confirmed);
+  }
+  [...$("lines").children].forEach((line,i) => {
+    line.setAttribute("points",activeGroup.paths[i].map(id => `${points[id].x},${points[id].y}`).join(" "));
+  });
+  drawSelection();
+}
+function getSize() { return $("board").getBoundingClientRect().width / 800 || 1; }
+function updateHandleSize() {
+  const scale = getSize();
+  for (const handle of $("handles").children) {
+    handle.querySelector(".hit").setAttribute("r",Math.min(12 / scale,16));
+    handle.querySelector(".halo").setAttribute("r",4.8 / scale);
+    const number = handle.querySelector("text");
+    number.setAttribute("x",8 / scale);
+    number.setAttribute("y",-8 / scale);
+    number.setAttribute("font-size",12 / scale);
+  }
+}
+function select(id) { active = id; drawPositions(); }
+function drawGroup() {
+  $("group-title").textContent = activeGroup.label;
+  $("group-hint").textContent = activeGroup.hint;
+  for (const button of $("groups").children) button.setAttribute("aria-pressed",String(button.dataset.id === activeGroup.id));
+  $("board").style.setProperty("--color",activeGroup.color);
+  $("lines").replaceChildren(...activeGroup.paths.map(() => svg("polyline",{class:"chain"})));
+  $("handles").replaceChildren();
+  $("list").replaceChildren();
+  activeGroup.points.forEach(([id,label], index) => {
+    const handle = svg("g",{class:"handle",tabindex:0,role:"button","aria-label":label,"data-id":id});
+    const number = svg("text",{});
+    number.textContent = index+1;
+    handle.append(svg("circle",{class:"hit",fill:"transparent"}),svg("circle",{class:"halo"}),number);
+    const title = svg("title"); title.textContent = label; handle.append(title);
+    $("handles").append(handle);
+    const row = document.createElement("button");
+    row.type = "button"; row.className = "point-row"; row.dataset.id = id;
+    const text = document.createElement("span"); text.textContent = `${index+1} · ${label}`;
+    row.append(text,document.createElement("small"));
+    row.addEventListener("click",() => select(id));
+    $("list").append(row);
+  });
+  drawPositions(); updateHandleSize();
+}
+function cursor(event) {
+  const point = $("board").createSVGPoint();
+  point.x = event.clientX; point.y = event.clientY;
+  return point.matrixTransform($("board").getScreenCTM().inverse());
+}
+for (const group of groups) {
+  const button = document.createElement("button"), dot = document.createElement("span");
+  button.type = "button"; button.dataset.id = group.id;
+  dot.className = "dot"; dot.style.setProperty("--color",group.color);
+  button.append(dot,document.createTextNode(group.label));
+  button.addEventListener("click",() => {
+    activeGroup = group; active = group.points[0][0]; drawGroup();
+  });
+  $("groups").append(button);
+}
+$("board").addEventListener("pointerdown", event => {
+  if (event.button !== 0 || !event.isPrimary) return;
+  const handle = event.target.closest(".handle");
+  const at = cursor(event);
+  if (handle) {
+    handle.focus(); select(handle.dataset.id);
+    drag = {pointer:event.pointerId,id:active,x:at.x,y:at.y,dx:points[active].x-at.x,dy:points[active].y-at.y,moved:false};
+    $("board").setPointerCapture(event.pointerId);
+  } else {
+    move(active,at.x,at.y); drawPositions(); save();
+  }
+});
+$("board").addEventListener("pointermove", event => {
+  if (!drag || drag.pointer !== event.pointerId) return;
+  const at = cursor(event);
+  if (!drag.moved && Math.hypot(at.x-drag.x,at.y-drag.y) < 1) return;
+  drag.moved = true;
+  move(drag.id,at.x+drag.dx,at.y+drag.dy); drawPositions();
+});
+for (const kind of ["pointerup","pointercancel","lostpointercapture"]) {
+  $("board").addEventListener(kind,event => {
+    if (!drag || drag.pointer !== event.pointerId) return;
+    if (drag.moved) save();
+    drag = null;
+  });
+}
+$("board").addEventListener("keydown", event => {
+  const handle = event.target.closest(".handle");
+  const offset = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+  if (!handle) return;
+  if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(handle.dataset.id); return; }
+  if (!offset) return;
+  event.preventDefault();
+  active = handle.dataset.id;
+  const step = event.shiftKey ? 5 : 1, p = points[active];
+  move(active,p.x+offset[0]*step,p.y+offset[1]*step);
+  drawPositions(); save();
+});
+$("confirm").addEventListener("click",() => {
+  points[active].confirmed = !points[active].confirmed; drawPositions(); save();
+});
+$("reset").addEventListener("click",() => {
+  const p = seed[active];
+  points[active] = {x:p.x,y:p.y,confirmed:false,note:points[active].note}; drawPositions(); save();
+});
+$("note").addEventListener("input",event => { points[active].note = event.target.value; save(); });
+$("project-note").addEventListener("input",event => { projectNote = event.target.value; save(); });
+function resizeBoard(value) {
+  const view = $("view"), prior = $("board").getBoundingClientRect();
+  const centerX = (view.scrollLeft+view.clientWidth/2)/prior.width;
+  const centerY = (view.scrollTop+view.clientHeight/2)/prior.height;
+  zoom = Math.max(1,Math.min(3,value));
+  $("board").style.width = `${zoom*100}%`;
+  $("zoom-value").textContent = `${zoom*100}%`;
+  $("minus").disabled = zoom === 1; $("plus").disabled = zoom === 3;
+  const now = $("board").getBoundingClientRect();
+  view.scrollLeft = zoom === 1 ? 0 : centerX*now.width-view.clientWidth/2;
+  view.scrollTop = zoom === 1 ? 0 : centerY*now.height-view.clientHeight/2;
+  updateHandleSize();
+}
+$("plus").addEventListener("click",() => resizeBoard(zoom+.25));
+$("minus").addEventListener("click",() => resizeBoard(zoom-.25));
+$("fit").addEventListener("click",() => resizeBoard(1));
+new ResizeObserver(updateHandleSize).observe($("board"));
+$("export").addEventListener("click",() => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(payload(),null,2)+"\n"],{type:"application/json"}));
+  const link = document.createElement("a");
+  link.href = url; link.download = "face_anchors_user.json";
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+  message("已导出 face_anchors_user.json。");
+});
+$("import").addEventListener("click",() => $("file").click());
+$("file").addEventListener("change",async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 1500000) throw new Error("请选择此工具导出的标注 JSON。");
+    applyData(JSON.parse(await file.text()));
+    $("project-note").value = projectNote; drawPositions(); save();
+    message(`已导入 ${file.name}`);
+  } catch (error) { message(error.message || "无法导入 JSON。"); }
+  event.target.value = "";
+});
+try {
+  const draft = localStorage.getItem(storageKey);
+  if (draft) { applyData(JSON.parse(draft)); message("已恢复本地草稿。"); }
+} catch { message("无法恢复旧草稿。可导入先前导出的 JSON。"); }
+$("project-note").value = projectNote;
+drawGroup(); resizeBoard(1);
+</script>
+<script>
+(async () => {
+  let blob;
+  URL.createObjectURL = value => { blob = value; return "blob:editor-test"; };
+  URL.revokeObjectURL = () => {};
+  HTMLAnchorElement.prototype.click = function () {};
+  const group = document.querySelector('[data-id=lips]');
+  group.click();
+  const handle = document.querySelector('#handles [data-id=mouth_corner_R]');
+  handle.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));
+  document.getElementById("note").value = "test note";
+  document.getElementById("note").dispatchEvent(new Event("input"));
+  document.getElementById("export").click();
+  const data = JSON.parse(await blob.text());
+  const p = data.anchors.find(p => p.id === "mouth_corner_R");
+  if (data.anchors.length !== 32 || p.x !== 304 || !p.confirmed || p.note !== "test note") throw Error("Invalid edit export");
+  document.getElementById("reset").click();
+  if (document.getElementById("progress").textContent !== "0/32 已确认") throw Error("Reset failed");
+  const files = new DataTransfer();
+  files.items.add(new File([JSON.stringify(data)],"face_anchors_user.json",{type:"application/json"}));
+  document.getElementById("file").files = files.files;
+  document.getElementById("file").dispatchEvent(new Event("change"));
+  await new Promise((resolve,reject) => { const observer = new MutationObserver(() => { if (document.getElementById("status").textContent.startsWith("已导入")) { observer.disconnect(); resolve(); } }); observer.observe(document.getElementById("status"),{childList:true,subtree:true}); setTimeout(() => { observer.disconnect(); reject(Error("Import wait timed out")); },1500); });
+  if (document.getElementById("progress").textContent !== "1/32 已确认" ||
+      document.getElementById("note").value !== "test note") throw Error("Import failed");
+  document.getElementById("plus").click();
+  if (document.getElementById("zoom-value").textContent !== "125%") throw Error("Zoom failed");
+  document.getElementById("fit").click();
+  document.body.dataset.check = "ANCHORS_PASS";
+})().catch(error => { document.body.dataset.check = error.message; });
+</script>
+</html>
+
