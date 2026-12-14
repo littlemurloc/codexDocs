@@ -5,7 +5,7 @@ const crypto = require("node:crypto");
 
 const project = "D:/littl/testTempFile/ProjectMonster02";
 const packageName = process.argv[2] || "safezone-jade-insignia-v01";
-if (!["safezone-jade-insignia-v01", "safezone-draw-reveal-v01"].includes(packageName)) {
+if (!["safezone-jade-insignia-v01", "safezone-draw-reveal-v01", "safezone-jade-snow-camp-v01", "safezone-jade-interiors-v01"].includes(packageName)) {
     throw new Error("Unknown safety-zone icon package");
 }
 const assets = path.resolve("assets/art/packages", packageName);
@@ -72,7 +72,9 @@ async function main() {
             for (let tries = 0; tries < 18 && !fs.existsSync(metaFile); tries++) await pause(350);
             if (!fs.existsSync(metaFile)) {
                 await call("save_editor");
-                for (let tries = 0; tries < 24 && !fs.existsSync(metaFile); tries++) await pause(350);
+                // The editor can acknowledge save before the icon package has reached disk.
+                for (let tries = 0; tries < 120 && !fs.existsSync(metaFile); tries++) await pause(350);
+                if (!fs.existsSync(metaFile)) throw new Error(`Y3 import still pending: ${key}. Check the icon library before retrying.`);
             }
         }
         const meta = JSON.parse(fs.readFileSync(metaFile, "utf8"));
