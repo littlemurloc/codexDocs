@@ -1,0 +1,115 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>军藏宝库 · 第一章养成周期评审</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f3ed;color:#243930;font:15px/1.7 "Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1140px,94%);margin:auto;padding-bottom:50px}header{background:#123f39;color:#fff9ea;padding:34px 4%;margin:20px 0;border-top:5px solid #c89a55} header p{color:#cee4d9;margin-bottom:0}h1,h2,h3{font-family:STSong,SimSun,serif;line-height:1.38}h1{font-size:clamp(26px,4vw,40px);margin:12px 0}h2{font-size:25px;margin:0 0 14px}h3{margin:18px 0 10px}p{margin:8px 0}.eyebrow{font-size:13px;color:#f2cb8e;letter-spacing:2px}.box{background:#fffefa;border:1px solid #dbded2;margin:15px 0;padding:clamp(14px,3vw,28px)}
+.tiles,.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:12px}.tile{border-left:3px solid #9b7138;padding:10px 16px;background:#fffefa}.tile b{display:block;color:#126358;font-size:28px;line-height:1.5}.sub,small{color:#556b62;font-size:13px}.sc{overflow-x:auto}table{border-collapse:collapse;text-align:right;width:100%;white-space:nowrap;font-size:14px}td,th{padding:8px 10px;border-bottom:1px solid #e3e7dc}th{background:#e8eee6;color:#37544a}td:first-child,th:first-child{text-align:left}tr.hit{background:#fff0d6}tr.good{background:#e2f2eb}strong{color:#91462a}
+li{margin:6px 0}ul,ol{padding-left:22px} label{font-size:14px;display:block}select,input{width:100%;font:inherit;color:inherit;background:#fbfaf5;border:1px solid #aabcb3;padding:6px 9px;border-radius:4px}output{display:block;margin:16px 0 5px;padding:12px 16px;border-left:3px solid #318374;background:#ebf4ef}
+svg{display:block;width:100%;min-width:550px}summary{cursor:pointer;font-weight:600;color:#106558;margin:8px 0} .legend{display:flex;flex-wrap:wrap;gap:14px;font-weight:bold}#source{font-size:13px;color:#56685f}button{color:#185c4c;background:white;padding:6px 12px;border:1px solid #879e92;border-radius:3px;cursor:pointer}button:hover{background:#e2f2eb} @media print{header{background:white;color:#203d32;padding:12px 0}header p,.eyebrow{color:#244d44}.sc{overflow:visible}table{font-size:11px}td,th{padding:4px}tr,.tiles,svg,h2{break-inside:avoid}h2{break-after:avoid}main{width:100%}body{font-size:12px}button{display:none}}
+</style>
+<main><header><div class="eyebrow">三国斗阵　 /　 MAP3　 /　 数值评审 02</div>
+<h1>军藏宝库 · 第一章养成周期</h1>
+<p>现行方案采用 30 / 100 抽门槛，高难每 3 胜发一券，N15 每胜发 10 张寻宝券。想集齐图鉴，回抽旧池和积分兑换都要有清楚的引导。</p></header>
+<div class="tiles" id="intro"></div>
+<section class="box"><h2>01　开池和遗物收集需要打多少场？</h2>
+<p>按新号顺序打通 N1～N15，首通前不重复刷关。第一章 N1 通关开放军需，累计有效抽数到 30 / 100 开放战功 / 镇军。券到账后及时使用，积分兑换和遗物不计进度。</p>
+<div class="inputs">
+<label>首轮拿到三星券的关数<input id="stars" type="number" value="8" min="0" max="8"></label>
+<label>后续重复挑战<select id="farm"></select></label>
+<label>高难每张券所需胜场<select id="freq"><option value="4">4 场 · 调整前</option><option value="3">3 场 · 现行</option><option value="2">2 场 · 试算</option><option value="5">5 场 · 试算</option></select></label>
+<label>胜率（%）<input id="win" type="number" min="1" max="100" value="100"></label>
+<label>每波秒数（含备战）<input id="wave" type="number" min="1" max="180" value="30"></label>
+<label>每场固定秒数<input id="fixed" type="number" min="0" max="600" value="45"></label>
+<label>每天游戏分钟数<input id="daily" type="number" min="5" max="1440" value="45"></label>
+<label>策略（联动下方曲线）<select id="route"></select></label></div>
+<output id="status"></output><div class="sc" id="pace"></div>
+<p class="sub">阶段按新号累计。表内小时与天数采用目标胜场 ÷ 胜率的期望值，失败假设用时与胜利相同，未计排队和宝库操作。每波与固定时间为情景假设，各难度共用，不是实测均值。天数为累计游戏量，未向上取整。后四种试算策略涉及未生效调整或特殊操作，详见下表。</p>
+<button id="reset">恢复默认情景</button>
+<h3>遗物进度取决于拿到的券</h3>
+<p>40 件全不重复，每张券必得一个新遗物，品质只影响先后。前八关拿齐三星时，首轮 15 张首通券、8 张三星券、现行规则下 5 场高难换 1 张，共 24 张，余 2 胜。此时约 <b id="rel"></b> 的账号已有 UR 遗物。遗物机制当前关闭，收集不产生局内属性。</p>
+<div class="sc" id="freqs"></div>
+<p class="sub">这一小表固定比较 0 / 4 / 8 次三星，均假设首次通关 N11～N15 的 5 胜计入。拿漏的三星若后续补齐，每张少刷一个门槛的高难胜场，另计补星场次。历史已通关档不自动补发首通券，不能套用新号进度。</p>
+<h3>改动高难发券间隔，两个目标相差多久？</h3>
+<div class="sc" id="gaps"></div>
+<p class="sub">按当前选择的复刷难度、已拿三星数、胜率、每波时间和策略计算。正数表示遗物更晚集齐，负数表示遗物先集齐。券差以全满中位数为参照，假设在全满后停止抽取。还未达标的玩家会继续开箱。</p>
+<p id="gaptext"></p>
+</section>
+<section class="box"><h2>02　集齐和满级相差多少抽？</h2>
+<p>36 种藏品合计需要 174 件有效入库。表中显示 <b>中位数 / 90% 账号达成时的抽数</b>。每行 20,000 个模拟账号，后四行用于比较操作习惯或备选数值。</p>
+<div class="sc" id="strategies"></div>
+<p class="sub">首抽用一次单抽，随后按抽数切池。追新为军需 30 抽、战功 70 抽，其后只抽镇军。回抽为前 200 抽与追新一致，随后军需 70 抽、战功 30 抽，让三个池都达 100，之后每 10 抽依次轮换军需、战功、镇军。全十连保留首次单抽资格，达标按逐抽位置记录，实际到账需等当批结束。只追新且不兑换统计到 1,000 抽，回抽不兑换到 12,000 抽，含兑换到 2,000 抽。未达只表示样本期内达成比例不足。</p>
+<details open><summary>兑换逻辑与首件 UR</summary>
+<p>积分留至第 100 抽，之后每 10 抽检查一次。优先买还没有的藏品，全部集齐后补到满级。同一阶段从 UR 往 N 排，同品质按编号。最高优先项买不起就继续存。低价优先为相反的品质顺序。模拟按玩家手动操作，不会给游戏增加自动兑换。</p>
+<p>30 军需＋70 战功的基础与节点积分保底共 1,520，抽中满级重复另加积分。第 100 抽开池前不花积分，余额中位数 <b id="balance"></b>，足够立刻兑换 1 件 1,200 分的 UR。升价到 1,500 仍能立即兑换，对首件门槛作用有限。先花积分的玩家不一定有此余额。</p>
+</details>
+<p id="compare"></p></section>
+<section class="box"><h2>03　属性成长与最后一段进度</h2>
+<p id="title"></p><div class="legend" id="legend"></div><div class="sc" id="chart"></div>
+<p class="sub">横轴为累计抽数，纵轴为各项平均生效值占该项上限的比例。先按账号封顶，再取均值。护甲按点数，其余按百分比，收藏只作用于正式武将。</p>
+<div class="sc" id="growth"></div>
+<p>当前满藏原始贡献为生命 8.78%、物攻 6.76%、护甲 2.02、攻速 4.63%，上限分别为 8%、6%、2、4%。护甲仅多 0.02 点，少一份 +0.04 的护甲材料就无法封顶。下表的额外试算给玄铁护符、屯田竹简、连营旗鼓每件分别增加 0.01 护甲，保持上限为 2。</p>
+<div class="sc" id="attrtest"></div></section>
+<section class="box"><h2>04　刷哪一关收益最高？</h2>
+<p id="eff"></p><div class="sc" id="levels"></div>
+<p class="sub">复通按常规券计算，首通与三星只拿一次。遗物券按长期平均折算。浅绿为当前选中难度，浅金为寻宝券时薪第一。仅比较军藏券，其他掉落、挑战成本和失败损失可能改变选择。</p>
+<p>若各关每波用时和胜率相同，N2、N3、N6、N8、N10、N12、N14 这些奇数波关都吃到向上取整。固定耗时小于一波时，N2 领先。等于一波时上述关卡打平，大于一波时 N14 领先。若刷关难度带来不同耗时或失败率，比较每次胜利的耗时即可。</p>
+<p><b>N14 和 N15 的两种常规券收益相同。</b> N15 多一波。若仅看军藏，没理由为同样奖励多打一波。N11 和 N14 则有取舍，前者先攒够遗物券，后者每胜多 2 张寻宝券。</p></section>
+<section class="box"><h2>05　数值调整建议</h2><ol>
+<li><b>先保留现有开池门槛。</b> 第 4 关累计 27 张，第 5 关 34 张。第 12 关 99 张，第 13 关 110 张。玩家卡在 N4 时复通一场即可开战功，卡在 N12 时复通一次 N1 也够开镇军。若希望镇军恰在 N12 开，可把 N12 首通额外寻宝券从 2 改为 3。无需同时下调门槛。</li>
+<li><b>已采用高难 3 胜一券。</b> 八次三星时，首通全章后从 63 胜缩至 46 胜，仍保留后期目标。遗物效果暂未启用，若没有明确目标周期，先抽样验证 N11、N14、N15 相同战力的时间和胜率。</li>
+<li><b>护甲先保留上限，试算增量。</b> 三件低阶藏品小幅补护甲能缩短属性封顶周期，也会提前削弱收藏尾段的动力。若希望满属性与满图鉴接近，保留当前值。</li>
+<li><b>毕业后停止鼓励无收益开箱。</b> 满级后寻宝券和积分暂缺持续用途。优先给出“已全满”提示，考虑改兑外观。遗物集齐即停抽，余券留存，不默认转成战力。</li>
+</ol><div class="sc" id="pity"></div>
+<p class="sub">自然概率与保底综合值按长期稳态计算，不包含首次单抽。每池满级后的长期积分包含基础和折算，不含只发一次的累计节点。N、R、SR、SSR、UR 重复折算分别为 3、6、12、30、80 分，兑换价格为 40、90、180、480、1,200 分。</p>
+<p id="excess"></p></section>
+<section class="box" id="source"><b>数据和验证范围</b><p>ProjectMonster02 / map3。读取关卡介绍奖励表、关卡介绍星级奖励表及奖励物编实际加券量，波数按第一章出怪表与波次货币奖励表交叉检查。另读军藏宝箱池、单池累计奖励、品质兑换、藏品、属性上限、遗物、遗物品质和规则。常规抽取按品质概率再档内等概率，首次单抽固定 SSR，十连不会消耗首次单抽资格，三池保底各自重置。遗物档内权重当前相同，集齐档位移除。</p><p>固定种子 20261219，模拟概率为模型估计。回抽策略为可复现样例，不保证全局最优。正式 ECA 的内存回放核对了首轮 134 / 24、开池即兑换、现行规则下复刷 46 胜。未使用玩家真实余额或消耗材料。上线前需复核高难实际时长、失败率和不同玩家选择。</p></section></main>
+<script>
+const data=__MODEL__;
+const $=id=>document.getElementById(id),fmt=(n,d=1)=>Number(n).toFixed(d),pct=n=>fmt(n*100)+'%', put=(id,t)=>$(id).innerHTML=t;
+function table(id,headers,rows,cl=()=> ''){put(id,'<table><thead><tr>'+headers.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.map((row,i)=>'<tr class="'+cl(i)+'">'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>')}
+const {result:R,stages:S,pool:P}=data,labels=['追新 · 不兑换','回抽 · 不兑换','追新 · 定向兑换','回抽 · 定向兑换','回抽 · 全十连＋兑换','回抽 · UR 价 1500','回抽 · 低价优先','回抽 · 护甲试调'],metrics=['生命','物攻','护甲','攻速'],colors=['#186854','#b94c27','#7455a4','#2878b3'],row=(i,n)=>R[i].curve.find(o=>o.n===n);
+put('intro',[['战功开放','第 5 胜','顺推累计 34 券'],['镇军开放','第 13 胜','顺推累计 110 券'],['全满中位数','430 抽','回抽＋优先兑换高品质'],['遗物全部收集','61 胜','全章八次三星，再胜 46 场']].map(a=>'<div class="tile">'+a[0]+'<b>'+a[1]+'</b><small>'+a[2]+'</small></div>').join(''));
+put('route',labels.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join(''));put('farm',S.slice(10).map(x=>'<option value="'+x.n+'">N'+x.n+' · 每胜 '+x.base+' 张</option>').join(''));
+put('legend',metrics.map((x,i)=>'<span style="color:'+colors[i]+'">━ '+x+'（'+data.caps[i]+(i===2?' 点':'%')+'）</span>').join(''));
+put('balance',R[3].p100[1]);put('rel',pct(data.relicCurve[23].ur));
+put('compare','首轮 134 抽，若不兑换，平均收集 '+fmt(row(0,134).owned)+' 种，自然获得过 UR 的概率为 '+pct(row(0,134).ur)+'。约 '+pct(R[0].missOld)+' 的账号还缺军需藏品。一直追新又不用积分，1,000 抽时只有 '+pct(row(0,1000).all)+' 的账号集齐。回抽并优先兑换高品质的账号在 134 抽时平均收集 '+fmt(row(3,134).owned)+' 种。');
+table('pity',['宝箱','自然 SSR / UR','保底抽数','保底内 UR','长期 SSR / UR','全满后每抽积分'],P.map(p=>[p.title,fmt((p.cum[3]-p.cum[2])/100,0)+'% / '+fmt((10000-p.cum[3])/100,0)+'%',p.pity,p.ur/100+'%',fmt(100*p.effective[3],2)+'% / '+fmt(100*p.effective[4],2)+'%',fmt(p.overflow,2)]));
+table('attrtest',['封顶中位数','生命','物攻','护甲','攻速','四项均封顶','全满'],[3,7].map(i=>[labels[i],...[3,4,5,6,1,2].map(j=>R[i].q[j][1]+' 抽')]));
+put('excess','按回抽并定向兑换，首轮八次三星后再打 46 胜，若全刷 N11 共得 502 张寻宝券，全刷 N14 则有 594 张。以 430 抽全满为参考，可剩 72～164 张。若全部继续开，模拟平均积压 '+Math.round(row(3,502).pts)+'～'+Math.round(row(3,594).pts)+' 分。剩券与全部开箱两种情况不能相加。');
+function chart(r){
+ const x=n=>55+n*1.38,y=v=>255-v*220;
+ let s='<svg viewBox="0 0 920 298" role="img" aria-label="前六百抽平均属性随抽数的增长">';
+ for(let n=0;n<=100;n+=25)s+='<path stroke="#dbe3dd" d="M55 '+y(n/100)+'H890"/><text font-size="13" fill="#4a6256" text-anchor="end" x="49" y="'+(y(n/100)+5)+'">'+n+'%</text>';
+ for(let n=0;n<=600;n+=100)s+='<text font-size="14" text-anchor="middle" x="'+x(n)+'" y="282">'+n+'</text>';
+ s+='<path stroke="#946a29" stroke-dasharray="4 4" d="M'+x(134)+' 35V255"/><text x="'+x(134)+'" y="23" text-anchor="middle" font-size="13" fill="#805720">首轮 134 抽</text>';
+ colors.forEach((c,i)=>{s+='<polyline stroke="'+c+'" stroke-width="3" fill="none" points="55,255 '+r.curve.filter(o=>o.n<=600).map(o=>x(o.n)+','+y(o.attr[i]/data.caps[i])).join(' ')+'"/>'});
+ put('chart',s+'</svg>');
+}
+const defaults={route:3,farm:11,stars:8,freq:3,win:100,wave:30,fixed:45,daily:45}, num=id=>Math.max(+($(id).min||0),Math.min(+($(id).max||9999),Math.round(+$(id).value||0)));
+function update(){
+ const [i,n,s,f,v,w,b,d]=Object.keys(defaults).map(num),r=R[i],a=S[n-1],p=v/100,time=z=>z*w+b,rate=z=>3600*p/time(z.waves),wins=(stars,k)=>Math.max(0,(40-15-stars)*k-5),need=wins(s,f),relic=15+s+Math.floor(5/f),end=134+need*a.base;
+ put('status','当前情景按 '+labels[i]+'，首轮共 134 张寻宝券、'+relic+' 张遗物券。集齐遗物还需 '+need+' 胜 N'+n+'，届时共得 '+end+' 张寻宝券。'+(r.q[2][1]?'按全满中位数估计，'+(end>=r.q[2][1]?'余 '+(end-r.q[2][1])+' 张。':'还差 '+(r.q[2][1]-end)+' 张。'):'此策略下很难集齐旧池藏品。'));
+ function event(title,z,known=null){
+  if(!z)return [title,'未达','—','—','—','—'];
+  const e=z>134?Math.ceil((z-134)/a.base):0,k=known??(S.find(x=>x.tickets>=z)?.n||15),h=(S[k-1].totalW*w+k*b+e*time(a.waves))/3600/p;
+  return [title,z,k+e,fmt((k+e)/p),fmt(h,2),fmt(60*h/d,2)]
+ }
+ table('pace',['阶段','累计券 / 抽数¹','累计胜场','预计总局数','预计小时','等效天数'],[event('战功开放',30),event('镇军开放',100),event('首轮打通',134),event('36 种集齐',r.q[0][1]),event('四项属性封顶',r.q[1][1]),event('藏品全满',r.q[2][1]),event('40 件遗物集齐',end)]);
+ $('pace').innerHTML+='<small>¹ 开池和藏品目标按所需抽数，通章和遗物目标按累计获得的寻宝券。藏品目标采用中位数，玩家按卡池策略及时抽取。</small>';
+ table('freqs',['高难门槛','0 次三星 · 追加胜场','4 次三星 · 追加胜场','8 次三星 · 追加胜场','当前三星数 · 含首轮胜场'],[2,3,4,5].map(k=>[k+' 胜一券'+(k===3?'（现行）':''),wins(0,k),wins(4,k),wins(8,k),15+wins(s,k)]),j=>j+2===f?'good':'');
+ const signed=y=>(y>0?'+':'')+y, goal=r.q[2][1], fullWins=goal?Math.ceil((goal-134)/a.base):null;
+ table('gaps',['门槛','集齐遗物累计胜场','预计总小时','藏品全满累计胜场','相差胜场','寻宝券差额'],[2,3,4,5].map(k=>{
+   const extra=wins(s,k);
+   return [k+' 胜一券',15+extra,fmt((189*w+15*b+extra*time(a.waves))/p/3600,2),goal?15+fullWins:'未达',goal?signed(extra-fullWins):'—',goal?signed(134+extra*a.base-goal):'—']
+ }),j=>j+2===f?'good':'');
+ put('gaptext','从每 4 胜改为每 3 胜一券后，当前情景可少打 <b>'+(25-s)+' 场胜利</b>，约节省 '+fmt((25-s)*time(a.waves)/3600/p,2)+' 小时，同时少产出 '+(25-s)*a.base+' 张寻宝券。旧档保留高难累计余数，已有 3 胜时，下次高难获胜发一券并结转 1 胜。');
+ table('strategies',['策略','36 种集齐','四属性封顶','174 件全满','134 抽已有 UR','600 抽全满率'],R.map((a,j)=>[labels[j],...a.q.slice(0,3).map(q=>q.slice(1,3).map(x=>x||'未达').join(' / ')),pct(row(j,134).ur),pct(row(j,600).full)]),j=>j===i?'good':'');
+ chart(r);put('title','当前策略　<b>'+labels[i]+'</b>　·　可在第 01 节切换策略。');
+ table('growth',['累计抽数','平均种类','生命','物攻','护甲','攻速','平均余分','平均折算件数','全满率'],[10,30,100,134,200,300,400,500,600,1000].map(k=>{const o=row(i,k);return [k,fmt(o.owned),...o.attr.map((x,j)=>fmt(x,2)+(j===2?'':'%')),Math.round(o.pts),fmt(o.dup),pct(o.full)]}),j=>j===3?'hit':'');
+ const best=Math.max(...S.map(z=>rate(z)*z.base)),top=S.filter(z=>Math.abs(rate(z)*z.base-best)<1e-6);
+ put('eff','按当前假设，复通寻宝券效率最高为 <b>'+top.map(z=>'N'+z.n).join('、')+'</b>，每小时约 '+fmt(best,2)+' 张。N11 的遗物券最快，每小时约 '+fmt(rate(S[10])/f,2)+' 张。若固定耗时与每波时长、不同难度胜率发生变化，排名要重新计算。');
+ table('levels',['难度','波数','每胜寻宝券','首通追加','累计寻宝券','首次三星遗物券','每局分钟','寻宝券 / 时','遗物券 / 时'],S.map(z=>['N'+z.n,z.waves,z.base,z.first,z.tickets,z.tri,fmt(time(z.waves)/60,2),fmt(rate(z)*z.base,2),fmt(rate(z)*z.high/f,2)]),j=>j+1===n?'good':top.includes(S[j])?'hit':'');
+}
+function reset(){for(const [k,x]of Object.entries(defaults))$(k).value=x;update()}
+for(const k of Object.keys(defaults))$(k).oninput=update;$('reset').onclick=reset;reset();
+</script></html>

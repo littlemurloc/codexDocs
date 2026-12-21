@@ -9,6 +9,7 @@
 | 模块 | 状态 | 依据 |
 | --- | --- | --- |
 | 核心规则 | 当前依据 | `docs/design/general-rules.md` |
+| 局外养成 · 军藏宝库 | 首版已接入，遗物战斗机制暂缓 | [维护口径与复盘](../deliverables/军藏宝库-v01/实现复盘与提交核对.md) · [编辑器清单](../deliverables/军藏宝库-v01/ECA与UI改动清单.md) |
 | 首批 10 英雄 | 当前依据 | `docs/design/first-batch-10-heroes-skill-config-v1.md` |
 | 军令卡系统 V1 | 当前依据 | `docs/design/tactical-command-card-system-v1.md` |
 | 通用军令 V0 | 历史验证 | `docs/design/tactical-command-v0.md` |

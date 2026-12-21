@@ -5,7 +5,7 @@ const crypto = require("node:crypto");
 
 const project = "D:/littl/testTempFile/ProjectMonster02";
 const packageName = process.argv[2] || "safezone-jade-insignia-v01";
-if (!["safezone-jade-insignia-v01", "safezone-draw-reveal-v01", "safezone-jade-snow-camp-v01", "safezone-jade-interiors-v01"].includes(packageName)) {
+if (!["safezone-jade-insignia-v01", "safezone-draw-reveal-v01", "safezone-jade-snow-camp-v01", "safezone-jade-interiors-v01", "safezone-vault-jade-v01"].includes(packageName)) {
     throw new Error("Unknown safety-zone icon package");
 }
 const assets = path.resolve("assets/art/packages", packageName);
@@ -39,7 +39,49 @@ async function call(name, args = {}) {
     return text;
 }
 
+// Check persisted Y3 packages independently of the live editor. Only write verified IDs.
+function audit() {
+    const ids = new Set();
+    const verified = {};
+    const missing = [];
+    for (const [key, asset] of Object.entries(manifest)) {
+        const basename = path.basename(asset.file);
+        const native = path.join(project, "custom/OriginalRes/icon", key + ".package");
+        const metaFile = path.join(native, "meta.json");
+        if (basename !== key + ".png" || hash(fs.readFileSync(path.join(assets, asset.file))) !== asset.sha256)
+            throw new Error("Invalid source " + key);
+        if (!fs.existsSync(metaFile)) {
+            missing.push(key);
+            continue;
+        }
+        const meta = JSON.parse(fs.readFileSync(metaFile, "utf8"));
+        if (meta.source_path !== basename || hash(fs.readFileSync(path.join(native, basename))) !== asset.sha256)
+            throw new Error("Y3 source mismatch " + key);
+        if (!Number.isSafeInteger(meta.id) || meta.id <= 0 || ids.has(meta.id)) throw new Error("Invalid ID " + key);
+        ids.add(meta.id);
+        const file = path.join(cases, meta.id + ".json");
+        if (!fs.existsSync(file)) {
+            missing.push(key);
+            continue;
+        }
+        const icon = JSON.parse(fs.readFileSync(file, "utf8"));
+        if (icon.key !== meta.id || icon.res_name !== basename) throw new Error("Y3 icon mismatch " + key);
+        verified[key] = {id: meta.id, sha256: asset.sha256};
+    }
+    for (const [key,old] of Object.entries(records)) {
+        if (verified[key]?.id !== old.id || verified[key]?.sha256 !== old.sha256)
+            throw new Error("Previously recorded icon changed " + key);
+    }
+    console.log("Verified", Object.keys(verified).length, "Pending", missing.length, missing.slice(0,3));
+    if (Object.keys(verified).length) fs.writeFileSync(receipt, JSON.stringify(verified, null, 2) + "\n");
+    return missing.length;
+}
+
 async function main() {
+    if (process.argv[3] === "--audit") {
+        if (audit()) process.exitCode = 2;
+        return;
+    }
     const map = await call("get_map_info");
     if (!map.includes("ProjectMonster02") || !map.includes("map3")) {
         throw new Error(`Unexpected project or map: ${map}`);
@@ -58,6 +100,17 @@ async function main() {
     if (unsupported.length) throw new Error(JSON.stringify(tool.inputSchema));
     console.log("Y3 icon import schema:", JSON.stringify(tool.inputSchema));
     const prepared = [];
+    const vault = packageName === "safezone-vault-jade-v01";
+    const pending = [];
+    async function flush() {
+        if (!pending.length) return;
+        await call("save_editor");
+        for (let tries = 0; tries < 300 && pending.some(file => !fs.existsSync(file)); tries++) await pause(500);
+        const missing = pending.filter(file => !fs.existsSync(file));
+        if (missing.length) throw new Error("Check editor before retrying: " + missing.join(", "));
+        pending.length = 0;
+        audit();
+    }
     for (const [key, asset] of Object.entries(manifest)) {
         const image = path.join(assets, asset.file);
         if (hash(fs.readFileSync(image)) !== asset.sha256) throw new Error(`Texture changed: ${key}`);
@@ -66,9 +119,16 @@ async function main() {
         if (!fs.existsSync(metaFile)) {
             const args = {[fileField]: image};
             for (const field of ["name", "icon_name", "resource_name"]) {
-                if (properties[field]?.type === "string") args[field] = "安全区青玉_" + key;
+                if (properties[field]?.type === "string") args[field] = packageName === "safezone-vault-jade-v01"
+                    ? "军藏_" + (asset.name || key) : "安全区青玉_" + key;
             }
             console.log(`${key}: ${await call(tool.name, args)}`);
+            if (vault) {
+                pending.push(metaFile);
+                await pause(1200);
+                if (pending.length === 8) await flush();
+                continue;
+            }
             for (let tries = 0; tries < 18 && !fs.existsSync(metaFile); tries++) await pause(350);
             if (!fs.existsSync(metaFile)) {
                 await call("save_editor");
@@ -77,6 +137,12 @@ async function main() {
                 if (!fs.existsSync(metaFile)) throw new Error(`Y3 import still pending: ${key}. Check the icon library before retrying.`);
             }
         }
+    }
+    await flush();
+    for (const [key, asset] of Object.entries(manifest)) {
+        const image = path.join(assets, asset.file);
+        const native = path.join(project, "custom/OriginalRes/icon", key + ".package");
+        const metaFile = path.join(native, "meta.json");
         const meta = JSON.parse(fs.readFileSync(metaFile, "utf8"));
         if (meta.source_path !== path.basename(image) ||
             hash(fs.readFileSync(path.join(native, meta.source_path))) !== asset.sha256) {
@@ -88,7 +154,7 @@ async function main() {
     console.log(await call("save_editor"));
     for (const {key, id, sha256, basename} of prepared) {
         const iconFile = path.join(cases, id + ".json");
-        for (let tries = 0; tries < 24 && !fs.existsSync(iconFile); tries++) await pause(350);
+        for (let tries = 0; tries < (vault ? 400 : 24) && !fs.existsSync(iconFile); tries++) await pause(350);
         const icon = JSON.parse(fs.readFileSync(iconFile, "utf8"));
         if (icon.key !== id || icon.res_name !== basename) throw new Error(`Incorrect resource entry for ${key}`);
         records[key] = {id, sha256};
