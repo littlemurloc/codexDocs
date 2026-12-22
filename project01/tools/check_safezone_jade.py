@@ -20,6 +20,117 @@ def walk(node):
         yield from walk(c)
 
 
+def check_vault_alignment(project, game):
+    """Verify the fixed camp, editor registrations and all five troop icon routes."""
+    package = Path(__file__).resolve().parents[1] / "assets/art/packages/safezone-vault-aligned-v04"
+    receipts = read(package / "y3-icons.json")
+    registry = read(project / "editor_table/resicon.json")
+    assert len({a["id"] for a in receipts.values()}) == len(receipts) == 12
+    for key, record in receipts.items():
+        uid = record["id"]
+        original = package / record["file"]
+        native = project / "custom/OriginalRes/icon" / (key + ".package")
+        assert f"ui/{uid}" in registry and read(native / "meta.json")["id"] == uid
+        assert read(project / "editor_table/editoricon" / f"{uid}.json")["res_name"] == original.name
+        assert original.read_bytes() == (native / original.name).read_bytes()
+        assert hashlib.sha256(original.read_bytes()).hexdigest() == record["sha256"]
+
+    def at(n, path):
+        for part in path.split("/"):
+            n = child(n, part)
+        return n
+
+    def actions(obj):
+        if isinstance(obj, dict):
+            if "action_type" in obj and obj.get("enable", True):
+                yield obj
+            for part in obj.values():
+                yield from actions(part)
+        if isinstance(obj, list):
+            for part in obj:
+                yield from actions(part)
+
+    ui = at(read(game / "ui/安全区主界面.json"), "安全区主界面")
+    styles = read(game / "tables/安全区界面风格配置表.json")["table_data"]["data"][2:]
+    assert [i[0] for i in styles if int(i[3]) or int(i[4])] == ["6"]
+    assert all(int(n) == 1 for n in styles[5][3:5])
+    assert not at(ui, "风格外观模板/皮肤6/界面风格 ▾").get("visible", True)
+    funcs = game / "global_trigger/function/new/UI"
+    init = read(funcs / "初始化安全区界面风格.json")["action"]
+    assert "GET_PLAYER_SAVE_DATA_INT_VALUE" not in str(init)
+    assert init[0]["args_list"][1]["args_list"][0]["args_list"][1]["args_list"] == [6]
+    detail = at(ui, "主界面切页/切页伙伴内容/副界面切页/副切页1内容/伙伴详细信息面板")
+    clip = child(detail, "身份肖像裁切")
+    portrait = child(clip, "所选武将半身像")
+    assert clip["clip_enabled"] and clip["size"]["items"] == [468, 748]
+    assert portrait["pos_data"]["items"][1] + portrait["size"]["items"][1] / 2 == 748
+    roster = at(ui, "主界面切页/切页伙伴内容/副界面切页/副切页1内容/grid_view")
+    outer = read(game / "ui/prefab/伙伴元素.json")["data"]
+    assert outer["size"] == child(outer, "伙伴元素")["size"] == roster["grid_size"]
+    assert roster["size"]["items"] == [374 + 8, 120 * 5 + 10 * 4 + 8]
+    profiles = read(package / "portrait-layout.json")
+    assert {n["unit"] for n in profiles.values()} == {
+        r[1] for r in read(game / "tables/仆从列表.json")["table_data"]["data"][2:]
+    }
+    by_unit = {}
+    for branch in actions(read(funcs / "刷新安全区武将选择.json")["action"]):
+        if branch["action_type"] != "IF_THEN_ELSE":
+            continue
+        cond, body = branch["args_list"][:2]
+        seq = body["args_list"]
+        if len(seq) != 2 or seq[0]["action_type"] != "SET_UI_COMP_SIZE":
+            continue
+        if seq[0]["args_list"][1]["args_list"] != [portrait["uid"]]:
+            continue
+        assert seq[1]["action_type"] == "SET_UI_COMP_POSITION_NO_TRANS"
+        assert seq[1]["args_list"][1]["args_list"] == [portrait["uid"]]
+        unit = cond["args_list"][0]["args_list"][2]["args_list"][0]
+        assert unit not in by_unit
+        by_unit[unit] = [p["args_list"][0] for n in seq for p in n["args_list"][2:]]
+    for name, profile in profiles.items():
+        w, h, x, y = by_unit[profile["unit"]]
+        assert [w, h, x, y] == [profile[k] for k in ("width", "height", "x", "y")], name
+        assert abs(w * 1156 / 512 - h) <= .5
+        assert x - w / 2 <= 0 and x + w / 2 >= 468 and y - h / 2 <= 0 and y + h / 2 >= 748
+    for tag, folder in [("主", "套装区域/上部区域"), ("子", "上部区域")]:
+        key = f"兵种养成{tag}项"
+        row = at(read(game / f"ui/prefab/{key}.json")["data"], f"{key}/{folder}")
+        for prop in ("size", "pos_data", "anchor"):
+            assert child(row, "激活bt")[prop] == child(row, "培养生效特效定位")[prop]
+    fx = [a for a in actions(read(game / "global_trigger/trigger/UI/安全区主界面.json"))
+          if a["action_type"] == "SET_UI_COMP_POSITION_NO_TRANS" and "升星特效-序列帧" in str(a)]
+    assert len(fx) == 3
+    for action in fx:
+        for expr, dim in zip(action["args_list"][2:], ["WIDTH", "HEIGHT"]):
+            value, op, divisor = expr["args_list"]
+            assert value["sub_type"] == "GET_UI_COMP_" + dim
+            assert op["args_list"] == ["/"] and divisor["args_list"] == [2]
+    grades = read(funcs / "应用安全区武将品质外观.json")["action"][0]["args_list"][1]["args_list"]
+    expected = ["n_bronze", "r_jade", "sr_indigo", "ssr_violet", "ur_amber", "sur_vermilion", "tur_blackgold"]
+    branches = [n for n in grades if n["action_type"] == "IF_THEN_ELSE"]
+    for i, grade in enumerate(expected, 1):
+        cond, body = branches[i - 1]["args_list"][:2]
+        assert cond["args_list"][0]["args_list"][2]["args_list"] == [i]
+        assert any(a["action_type"] == "SET_VARIABLE" and "品质背景贴图" in str(a["args_list"][0])
+                   and a["args_list"][1]["args_list"] == [receipts["bg_" + grade]["id"]] for a in actions(body))
+    assert any(a["action_type"] == "SET_UI_COMP_IMAGE_NEW" and
+               a["args_list"][1]["args_list"] == [child(detail, "立绘底色")["uid"]] and
+               "品质背景贴图" in str(a["args_list"][2]) for a in actions(grades))
+    prefab = at(read(game / "ui/prefab/伙伴元素.json")["data"], "伙伴元素/兵种")
+    for name, key, unit, item in [
+        ("刀兵", "dao", 134270627, 134282146), ("弓兵", "bow", 134281982, 134251897),
+        ("枪兵", "spear", 134278489, 134277239), ("盾兵", "shield", 134236300, 134256197),
+        ("骑兵", "horse", 134278285, 134251038)
+    ]:
+        icon = receipts["troop_" + key]["id"]
+        assert read(game / f"editor_table/editorunit/{unit}.json")["icon"] == icon
+        assert read(game / f"editor_table/editoritem/{item}.json")["icon"] == icon
+        assert at(ui, f"武将说明与收益弹窗/说明内容/属性加成/选择{name}/军徽{name}")["image"] == icon
+        flag = child(prefab, name)
+        assert flag["bg_image_normal"] == flag["check_image_normal"] == icon
+    print("Verified fixed camp, 7 quality backgrounds, 27 portrait sizes and 5 troop icon routes.")
+
+
 def check_ui(project, game):
     assets = Path(__file__).resolve().parents[1] / "assets/art/packages"
     files = ["安全区主界面", "newToolTips", "prefab/伙伴元素", "prefab/兵种养成主项",
@@ -181,4 +292,5 @@ if __name__ == "__main__":
     project = parser.parse_args().project
     game = project / "maps/map3"
     check_ui(project, game)
+    check_vault_alignment(project, game)
     check_draws(game)
