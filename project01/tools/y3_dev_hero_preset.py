@@ -12,6 +12,8 @@ TARGET = MAP / "global_trigger/trigger/游戏业务/读取存档.json"
 ARCHIVE = ROOT / "archive/init_tables/configPlayerPartnerRecord.json"
 ROSTER = MAP / "tables/仆从列表.json"
 SWITCH = "开发版_全武将补齐_上线关闭"
+FIRST_PICK = MAP / "global_trigger/trigger/关卡初始化内容/universe04.json"
+PIN_SWITCH = "开发版_指定免费首将_上线关闭"
 FLOORS = {"是否解锁": True, "当前升星进度": 6, "当前伙伴素材额度": 1000}
 
 
@@ -52,8 +54,11 @@ def check_release():
     rows = json.loads(ARCHIVE.read_bytes())["table_data"]["data"]
     presets = [r[0] for r in rows[2:] if r[0] and (int(r[7]) >= 6 or int(r[8]) >= 1000)]
     print("development switch:", active, "initial rows with test-level presets:", presets)
-    if active or presets:
-        raise SystemExit("Release blocked: review development grants and account defaults.")
+    recruit = json.loads(FIRST_PICK.read_bytes())["sub_trigger"]["1124561667"]
+    pinned = recruit["var_data"][0]["BOOLEAN"].get(PIN_SWITCH, False)
+    print("development first pick:", pinned)
+    if active or presets or pinned:
+        raise SystemExit("Release blocked: review development grants, first pick and account defaults.")
 
 
 if __name__ == "__main__":

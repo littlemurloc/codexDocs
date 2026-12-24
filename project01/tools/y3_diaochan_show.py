@@ -54,7 +54,7 @@ def curve(part, times, values):
         fields(node, Time=t, Value=value)
 
 
-def effect_xml(key, raw):
+def effect_xml(key, raw, *, compose=None, follow=None):
     """Keep each source's material and texture references with its emitters."""
     root = ET.fromstring(build_silk(raw) if key == SILK else raw)
     events = root.find("Entity/Property/Events")
@@ -70,8 +70,8 @@ def effect_xml(key, raw):
             fields(element.find(".//Entity[@type='ParticleElementProperty']"), DepthTest="false")
         return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
-    if key in ATTACHED:
-        root.find("Entity/Property/FollowEntity").text = "true"
+    if follow is not None or key in ATTACHED:
+        root.find("Entity/Property/FollowEntity").text = "false" if follow is False else "true"
     templates = {e.findtext("Root/Entity/Name"): e for e in emitters}
     emitters[:] = []
     def layer(template, name, life, count, delay=0):
@@ -131,7 +131,9 @@ def effect_xml(key, raw):
         fields(parts["InitVelocity"], MinValue="(0, 1, 0)", MaxValue="(0, 4, 0)")
         fields(parts["InitSize"], MinValue=.7, MaxValue=1.1)
 
-    if key == GUARD:
+    if compose is not None:
+        compose(key, layer, ring, blade)
+    elif key == GUARD:
         ring("MoonEdge", GOLD, 3.35, 3.5, 1.32, 0, .65)
         for i in range(2):
             moon = ring(f"Crescent{i}", (1, .78, .34), 3.1, 1.12, 1.05, .03, -2.75)
@@ -183,12 +185,12 @@ def effect_xml(key, raw):
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
-def package(project, key, source, title, files):
+def package(project, key, source, title, files, *, namespace="Diaochan", hero="貂蝉", build=effect_xml):
     """Assign a fresh effect/model pair, sharing only the immutable source material."""
     model = key + 10
-    guid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"CodexDiaochan/Effect/{key}/v2"))
+    guid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"Codex{namespace}/Effect/{key}/v2"))
     info, original = inspect_effect(project, source, key == SILK)
-    data = effect_xml(key, original)
+    data = build(key, original)
     item = ET.parse(project / (info["runtime"] + ".meta")).getroot()
     require(item.findtext("GUID") == info["guid"], "unexpected effect record")
     require(not list(ET.fromstring(data).iter("MeshPath")), "unexpected particle mesh")
@@ -196,14 +198,14 @@ def package(project, key, source, title, files):
     for ref in item.findall("Deps"):
         if ref.text in meshes:
             item.remove(ref)
-    name = f"Diaochan_{key}"
+    name = f"{namespace}_{key}"
     fields(item, GUID=guid, Name=name)
     record = ET.tostring(item, encoding="utf-8")
     path = "Effect/" + guid[:2] + "/{" + guid + "}/resource"
     files[f"{REPO}/{path}"] = data
     files[f"{REPO}/{path}.meta"] = record
     archive, = (project / "custom/OriginalRes/effect").rglob(f"editor_effect{source}.zip")
-    target = "貂蝉_" + title
+    target = hero + "_" + title
     directory = f"custom/OriginalRes/effect/伙伴技能/{target}.package"
     filename = f"editor_effect{key}.zip"
     meta = dc.read_json(archive.with_name("meta.json"))
@@ -251,12 +253,12 @@ def package(project, key, source, title, files):
     return record
 
 
-def verify(root):
+def verify_packages(root, sources):
     import collections
     records = ET.parse(root / INDEX).find("Items")
     guids = collections.Counter(el.findtext("GUID") for el in records)
     paths = collections.Counter((el.findtext("Package"), el.findtext("Name")) for el in records)
-    for key in SOURCES:
+    for key in sources:
         info, xml = inspect_effect(root, key, key == SILK)
         if key != SILK:
             require(dc.read_json(root / f"editor_table/editoreffect/{key}.json")["md5"] ==
@@ -276,6 +278,10 @@ def verify(root):
         for node in ET.fromstring(xml).iter():
             if "count" in node.attrib and node.get("ordered") == "true":
                 require(len(node) == int(node.get("count")), f"array size: {key}/{node.tag}")
+
+
+def verify(root):
+    verify_packages(root, SOURCES)
     seen, used = set(), set()
     for key in (*dc.SKILLS[::2], dc.THREAD):
         folder = "modifier" if key == dc.THREAD else "ability"

@@ -5,7 +5,8 @@ const crypto = require("node:crypto");
 
 const project = "D:/littl/testTempFile/ProjectMonster02";
 const packageName = process.argv[2] || "safezone-jade-insignia-v01";
-if (!["safezone-jade-insignia-v01", "safezone-draw-reveal-v01", "safezone-jade-snow-camp-v01", "safezone-jade-interiors-v01", "safezone-vault-jade-v01"].includes(packageName)) {
+const batchPackages = ["safezone-vault-jade-v01", "safezone-troop-gallery-v01", "safezone-snow-scenes-v01"];
+if (!["safezone-jade-insignia-v01", "safezone-draw-reveal-v01", "safezone-jade-snow-camp-v01", "safezone-jade-interiors-v01", ...batchPackages].includes(packageName)) {
     throw new Error("Unknown safety-zone icon package");
 }
 const assets = path.resolve("assets/art/packages", packageName);
@@ -100,7 +101,7 @@ async function main() {
     if (unsupported.length) throw new Error(JSON.stringify(tool.inputSchema));
     console.log("Y3 icon import schema:", JSON.stringify(tool.inputSchema));
     const prepared = [];
-    const vault = packageName === "safezone-vault-jade-v01";
+    const vault = batchPackages.includes(packageName);
     const pending = [];
     async function flush() {
         if (!pending.length) return;

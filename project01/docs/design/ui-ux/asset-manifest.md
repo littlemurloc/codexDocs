@@ -1,5 +1,7 @@
 # UI Asset Manifest
 
+2026-12-24 安全区新增[兵种插画包](../../../assets/art/packages/safezone-troop-gallery-v01/README.md) 5 张和[雪营内页包](../../../assets/art/packages/safezone-snow-scenes-v01/README.md) 9 张。其中 13 张用于当前页面，夜营大帐已入库备用。抽取亮相场景复用[军藏宝库图集](../../../assets/art/packages/safezone-vault-jade-v01/图标对照表.md)中的战功、军需插画。见[工程复盘](../../../deliverables/安全区内页与抽取演出复盘-2026-12-24.md)。
+
 2026-12-14 安全区采用[雪营晨曦 A 版](../../../assets/art/ui/preview/safezone-camp-20261213/jade-snow-camp-v01.png)。第 6 套外层使用[营地资源包](../../../assets/art/packages/safezone-jade-snow-camp-v01/README.md)的 11 张图，共用内页另用[内页资源包](../../../assets/art/packages/safezone-jade-interiors-v01/README.md)的 5 张图。[四类弹窗拼接参考](../../../assets/art/ui/preview/safezone-camp-20261213/jade-snow-popups-v01.png)使用样例数据和本机字体，实际内容由 Y3 写入。参见[本轮验收与编辑器定位](../../../deliverables/安全区雪营与弹窗实装复盘-2026-12-14.md)。
 
 当前 UI 资源索引只记录资源状态，不改变玩法规则。旧版三选一、装备页签、羁绊页签只作为历史视觉参考。
