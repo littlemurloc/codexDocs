@@ -9,6 +9,7 @@
 | 模块 | 状态 | 依据 |
 | --- | --- | --- |
 | 核心规则 | 当前依据 | `docs/design/general-rules.md` |
+| 第一章场景 | map3 选关进入 EntryMap。正式场景 V9 已接入，调光后待实机复核 | [场景规范](y3-level-scene-standard.md) · [版本与验收记录](../deliverables/Chapter01/v9/README.md) |
 | 安全区 UI | 固定雪营，内页沿用军藏宝库风格。旧换肤入口已撤下 | [编辑器清单与复盘](../deliverables/安全区统一改版-2026-12-22/实装清单与复盘.md) · [工程路径](../deliverables/安全区统一改版-2026-12-22/工程文件清单.txt) |
 | 局外养成 · 军藏宝库 | 首版已接入，遗物战斗机制暂缓 | [维护口径与复盘](../deliverables/军藏宝库-v01/实现复盘与提交核对.md) · [编辑器清单](../deliverables/军藏宝库-v01/ECA与UI改动清单.md) |
 | 首批 10 英雄 | 当前依据 | `docs/design/first-batch-10-heroes-skill-config-v1.md` |

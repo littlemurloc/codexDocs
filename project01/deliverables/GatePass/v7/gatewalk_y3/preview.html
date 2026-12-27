@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Y3 关卡预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101b1e;color:#e5eeea;font:15px/1.6 "Microsoft YaHei",sans-serif}main{max-width:1160px;margin:3vh auto;padding:0 24px}header,nav,aside{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}small{color:#abc1be}h1{margin:0;font-size:26px}header{padding:14px 0 22px}header small{font-weight:bold;letter-spacing:2px;color:#87c7b7}#metrics{font-size:15px;color:#d0e6dd}section{background:#18282d;border:1px solid #375052;border-radius:13px;overflow:hidden}nav,aside{padding:12px 20px;background:#1d3034}label{cursor:pointer;margin-right:18px;font-size:14px}input{accent-color:#7bcdb2;vertical-align:middle}button{border:1px solid #628079;background:none;color:#e5eeea;border-radius:6px;padding:6px 14px;cursor:pointer}svg{display:block;margin:auto;width:100%;height:min(65vh,750px);padding:15px}text{font-family:inherit;fill:#e0eee9}#info{color:#f6cf83}p{font-size:13px;color:#abc1be}#legend{display:flex;gap:20px;flex-wrap:wrap}#legend span:before{display:inline-block;content:"";width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}#legend{font-size:13px}#grid{pointer-events:none}
+</style>
+<main><header><div><small>Y3　/　离线关卡预览</small><h1 id="title"></h1></div><div id="metrics"></div></header>
+<section><nav><div id="layers"></div><button id="reset">全部显示</button></nav><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg>
+<aside><div id="legend"><span style="--c:#e5af65">阻挡</span><span style="--c:#66d8bd">路线</span><span style="--c:#9cc6ff">出生点</span><span style="--c:#cdacf8">触发区</span><span style="--c:#ff8279">刷怪点</span></div><div id="info">点击摆件查看模型编号</div></aside></section>
+<p>上方为 Blender 的 +Y。路线按四方向可走格估算，未计入单位体积、高度或动态障碍。摆件符号表示原点。点击地图可查看 Y3 世界坐标。</p></main>
+<script>
+const data=/*BUNDLE*/;
+const $=id=>document.getElementById(id),svg=$('map'),p=data.profile,ns=svg.namespaceURI;
+const [a,b,c,d]=data.grid_bounds,[i,j]=p.grid_origin,[ox,oh,oz]=p.origin_m,k=p.cell_m,w=c-a,h=d-b;
+$('title').textContent=data.name;
+$('metrics').textContent=data.instances.length+' 个摆件　·　'+data.ground_cells.length+' 个阻挡格　·　'+(data.path.length?'路径 '+data.path_m+' 米':'未配置路线');
+function make(parent,tag,attrs,txt){const o=document.createElementNS(ns,tag);for(const [key,val] of Object.entries(attrs))o.setAttribute(key,val);if(txt)o.textContent=txt;parent.append(o);return o}
+const pos=([x,z])=>[i+(x-ox)/k-a,j+(z-oz)/k-b];
+svg.setAttribute('viewBox',[-1,-1,w+2,h+2].join(' '));
+make(svg,'rect',{width:w,height:h,fill:'#223b3d',stroke:'#59817d','stroke-width':.1});
+function layer(name){const g=make(svg,'g',{}),lab=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=true;input.onchange=()=>g.style.display=input.checked?'':'none';lab.append(input,name);$('layers').append(lab);return g}
+const blocks=layer('阻挡'),grid=layer('网格'),path=layer('路线'),tags=layer('标记'),obj=layer('摆件');
+make(blocks,'path',{d:data.ground_cells.map(([x,y])=>'M'+(x-a)+' '+(y-b)+'h1v1h-1Z').join(''),fill:'#e5af65',opacity:.78});
+let lines='';for(let x=0;x<=w;x++)lines+='M'+x+' 0v'+h;for(let y=0;y<=h;y++)lines+='M0 '+y+'h'+w;
+make(grid,'path',{d:lines,stroke:'#86aca6','stroke-width':.043,opacity:.45,fill:'none'});
+if(data.path.length)make(path,'polyline',{points:data.path.map(([x,y])=>[x-a+.5,y-b+.5].join(',')).join(' '),stroke:'#66d8bd','stroke-width':.35,'stroke-linejoin':'round',fill:'none'});
+function dot(g,pt,r,fill,title){const [cx,cy]=pos(pt);const o=make(g,'circle',{cx,cy,r,fill,stroke:'#112b30','stroke-width':.13});make(o,'title',{},title);o.style.cursor='pointer';o.onclick=e=>{e.stopPropagation();$('info').textContent=title};return o}
+if(data.markers){const m=data.markers,[x,y]=pos(m.area_min),[u,v]=pos(m.area_max);
+make(tags,'rect',{x,y,width:u-x,height:v-y,stroke:'#cdacf8',fill:'#cdacf8','stroke-width':.19,'fill-opacity':.16});
+dot(tags,m.spawn,.64,'#9cc6ff','出生点 · '+m.spawn.join(', '));m.enemies.forEach((q,n)=>dot(tags,q,.55,'#ff8279','刷怪点 '+(n+1)+' · '+q.join(', ')))}
+for(const r of data.instances){const [x,y,z]=r.pos_m;dot(obj,[x,z],.35,'#edf2df',r.name+' · ID '+r.model_id+' · '+r.cells+' 格')}
+svg.onclick=e=>{let t=svg.createSVGPoint();t.x=e.clientX;t.y=e.clientY;t=t.matrixTransform(svg.getScreenCTM().inverse());if(t.x<0||t.x>=w||t.y<0||t.y>=h)return;$('info').textContent='Y3  X '+(ox+(t.x+a-i)*k).toFixed(2)+'　Z '+(oz+(t.y+b-j)*k).toFixed(2)+'　格 '+(a+Math.floor(t.x))+', '+(b+Math.floor(t.y))};
+$('reset').onclick=()=>document.querySelectorAll('input').forEach(o=>{o.checked=true;o.onchange()});
+</script></html>

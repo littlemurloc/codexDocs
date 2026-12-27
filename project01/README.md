@@ -5,6 +5,7 @@
 ## 当前核心入口
 
 - `docs/project-context.md`：项目回溯入口。
+- [Y3 关卡场景规范](docs/y3-level-scene-standard.md) · [第一章正式场景与验收记录](deliverables/Chapter01/v9/README.md)
 - `docs/game-design.md`：当前设计总览。
 - `docs/design/general-rules.md`：核心规则。
 - `docs/design/hero-skill-design.md`：英雄与技能系统入口。

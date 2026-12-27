@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 import y3_sunce_vfx as v
+import y3_hero_cast_pacing as pacing
 from test_y3_diaochan import Battle
 
 PROJECT = Path(os.environ.get("Y3_PROJECT", "D:/littl/testTempFile/ProjectMonster02"))
@@ -21,12 +22,21 @@ class SingleCast(Battle):
         self.cast_actions = doc["trigger_dict"]["893440004"]["action"]
 
     def value(self, node):
+        if node == pacing.battle():
+            return 1
+        if node["sub_type"] == "VARIABLE" and node["args_list"][0]["items"][1] == pacing.HANDLE:
+            return self.vars[pacing.HANDLE]
         if node["sub_type"] == "GET_BOOLEAN_KV":
             return self.auto
         return super().value(node)
 
     def run(self, actions):
         for n in actions:
+            if n.get("enable") and n.get("action_type") == "RUN_ONCE_TIMER":
+                handle, duration, callback = n["args_list"]
+                assert handle["args_list"][0]["items"][1] == pacing.HANDLE and not callback["args_list"]
+                self.vars[pacing.HANDLE] = self.value(duration)
+                continue
             if n.get("enable") and n.get("action_type") == "APPLY_DAMAGE":
                 owner, _, target, kind, amount = n["args_list"][:5]
                 assert self.value(owner) == "self" and self.value(kind) == 0

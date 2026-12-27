@@ -255,8 +255,10 @@ def check_ui(project, game):
     assert used == sizes.keys(), sizes.keys() - used
     root = child(docs[0], "安全区主界面")
     tabs = child(child(child(root, "主界面切页"), "切页伙伴内容"), "副界面切页")
-    for index, label in enumerate(("副切页2按钮", "副切页1按钮")):
-        assert child(tabs, label)["normal_picture"] == tabs["btn_image"][index]
+    hero, page = tabs["children"]
+    assert (hero["name"], page["name"]) == ("副切页1按钮", "副切页1内容")
+    assert tabs["item_list"] == [[hero["uid"], page["uid"]]]
+    assert hero["normal_picture"] == tabs["btn_image"][0]
     details = child(child(tabs, "副切页1内容"), "伙伴详细信息面板")
     effect, button = (child(details, k) for k in ("培养生效特效定位", "升星操作"))
     assert effect["pos_data"] == button["pos_data"] and effect["size"] == button["size"]
@@ -295,25 +297,14 @@ def check_snow_pages(project, game):
 
     safezone = read(game / "ui/安全区主界面.json")
     root = child(safezone, "安全区主界面")
-    page = at(root, "主界面切页/切页伙伴内容/副界面切页/副切页2内容")
+    snow = at(root, "风格外观模板/皮肤6/营地操作底板/雪营飘雪")
+    assert not snow["swallow_touches"] and snow["children"]
+    assert all(not n["event_list"] and not n["swallow_touches"] for n in snow["children"])
     trigger = read(game / "global_trigger/trigger/UI/安全区主界面.json")
     handlers = trigger["sub_trigger"]
-    rows = read(game / "tables/仆从特殊能力表.json")["table_data"]["data"][2:]
-    rows = {int(row[0]): row for row in rows if row[0]}
-    assert set(rows) == {1, 2, 3, 4}
-    for index, art in enumerate(("storm", "falcon", "beam", "siege"), 1):
-        assert rows[index][4] == icons[art]
-        name = f"奇策{index}"
-        button = child(page, name)
-        handler = handlers[str(2101241000 + index)]
-        assert handler["trigger_id"] in trigger["action"]
-        assert handler["event"][0]["args_list"][0]["args_list"] == [button["event_list"][0]["name"]]
-        select, refresh = handler["action"]
-        assert select["action_type"] == "SET_ENTITY_KV" and select["args_list"][2]["args_list"] == [index]
-        assert refresh["action_type"] == "TRIGGER_UI_EVENT" and refresh["args_list"][2]["args_list"] == ["副切页2按钮_0"]
-        ability = read(game / "editor_table/abilityall" / f"{rows[index][1]}.json")
-        assert child(button, name + "图标")["image"] == ability["ability_icon"]
-    assert child(page, "grid_view")["grid_size"] == read(game / "ui/prefab/特殊能力.json")["data"]["size"]
+    for index in range(1,5):
+        assert str(2101241000 + index) not in handlers
+        assert 2101241000 + index not in trigger["action"]
     chapter = at(root, "主界面切页/切页游戏内容/大地图")
     refresh = read(game / "global_trigger/function/业务逻辑/UI刷新&表现处理/动态刷新界面-关卡选择界面.json")
     for index, name in ((1, "pass"), (2, "river"), (4, "gate"), (5, "camp")):
@@ -348,6 +339,9 @@ def check_snow_pages(project, game):
 
     start = branch(player["action"][0], 2)
     registry = read(game / "uianim.json")
+    key, = [key for key, anim in safezone["anim_data"].items() if anim["anim_name"] == "雪营_风中细雪"]
+    assert registry[key] == safezone["anim_data"][key] and registry[key]["play_mode"] == 3
+    assert {t["name"] for t in registry[key]["dt"]} == {n["uid"] for n in snow["children"]}
     vault_fx = next(a for a in safezone["anim_data"].values() if a["anim_name"] == "军藏宝库_开箱浮金")
     for mode, (group, name) in enumerate((("武将招募", "安全区_武将招募落印"),
                                            ("练兵补给", "安全区_军需开箱")), 1):
@@ -391,9 +385,15 @@ def check_snow_pages(project, game):
                 opacity[str(k)]["val"] == 0 for k in frames if k >= i)))
         timing = start[3] if mode == 1 else branch(start[5], 1)[0]
         for count in (1, 2):
-            speed, delay = [op["args_list"][1]["args_list"][0] for op in branch(timing, count)]
+            params = branch(timing, count)
+            if mode == 1:
+                sound, *params = params
+                assert sound["action_type"] == "PLAY_SOUND_FOR_PLAYER"
+                assert sound["args_list"][1]["args_list"] == [134301076 if count == 1 else 134301015]
+            assert all(op["action_type"] == "SET_VARIABLE" for op in params)
+            speed, delay = [op["args_list"][1]["args_list"][0] for op in params]
             assert fade_end <= delay * speed * anim["f_rt"] < anim["max_frame"]
-    print("Verified 9 registered images (8 active, 1 reserve), 4 ability events, chapter routes, reward grids and both reveal timelines.")
+    print("Verified 9 registered images, suspended ability events, camp snow, chapter routes, reward grids and both reveal timelines.")
 
 
 def check_progress_and_reveals(game):

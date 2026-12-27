@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>黄巾余烬 · 模型对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#141919;color:#e9e1cc;font:15px/1.65 "Microsoft YaHei",sans-serif}main{max-width:1280px;margin:auto;padding:22px 4vw}header,nav,footer,.tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}h1{font:700 29px/1.5 "SimSun",serif;margin:3px 0 10px}small{color:#c9a976;font-size:12px;letter-spacing:2px}button,a{background:transparent;border:1px solid #565445;padding:7px 14px;border-radius:5px;color:#ddd4bd;cursor:pointer;font:inherit;text-decoration:none}button.active{background:#d8ad6f;color:#26201b}#look{position:relative;background:#1c2524;aspect-ratio:4/3;margin:14px auto;max-height:67vh;max-width:100%;user-select:none;touch-action:none;cursor:ew-resize;overflow:hidden;border-radius:6px;--split:50%}img{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}#old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}#line{position:absolute;left:var(--split);width:2px;height:100%;background:#ffecb7;transform:translateX(-50%)}#line:after{content:"↔";display:block;position:absolute;top:50%;transform:translate(-50%,-50%);width:32px;line-height:32px;border-radius:50%;text-align:center;background:#ffecb7;color:#1a1c19;font-size:22px}.tag{position:absolute;top:12px;padding:3px 12px;background:#131712dd;border-radius:4px}.left{left:12px}.right{right:12px}p{color:#bdb9aa;margin:9px 0}.tools{justify-content:center}.tools input{accent-color:#edc281;width:min(40vw,460px)}footer{padding-top:8px;margin-top:12px;border-top:1px solid #42463d}footer span{color:#a3b5ad;font-size:13px}
+</style>
+<main><header><div><small>三国斗阵　 /　 第一章</small><h1>黄巾余烬 · 材质与造型</h1></div><nav id="menu"></nav></header>
+<div id="look"><img id="fresh" alt="第三版"><img id="old" alt="第二版"><div id="line"></div><span class="tag left">V2</span><span class="tag right">V3</span></div>
+<div class="tools"><button id="v2">看 V2</button><input aria-label="前后对照" type="range" min="0" max="100" value="50"><button id="v3">看 V3</button><button id="both">居中</button></div>
+<p id="note"></p><footer><span>Blender 同机位渲染　/　左右拖动查看细节　/　尚未进行 Y3 画面对比</span><a id="src" target="_blank">打开 V3 原图 ↗</a></footer></main>
+<script>
+const el=id=>document.getElementById(id),look=el('look'),range=document.querySelector('input');
+const list=[['tree','秋柿','树干按生长方向铺设树皮，透明叶簇分层排列，柿子与花萼单独建模。'],['stone','溪石','比较石面裂隙、苔藓覆盖、芒草剪影与水面反光。水面为 Blender 程序材质。'],['tower','望楼','木纹沿梁柱方向展开。屋面有多排筒瓦、瓦当与翘脊，新增梯子、灯笼和黄麻旗。'],['field','战场全景','主要变化集中在左上柿树、右侧哨塔与近处溪岸。其余大部分场景仍沿用 V2。']];
+function split(x){range.value=x;look.style.setProperty('--split',range.value+'%');document.querySelector('.left').hidden=x<10;document.querySelector('.right').hidden=x>90}
+for(const [name,label,text] of list){
+ let button=document.createElement('button');button.textContent=label;el('menu').append(button);
+ button.onclick=()=>{for(let b of el('menu').children)b.classList.toggle('active',b===button);
+ look.style.width=name==='field'?'min(100%,119.1vh)':'min(100%,89.33vh)';look.style.aspectRatio=name==='field'?'16/9':'4/3';el('old').src='V2_'+name+'.png';el('src').href=el('fresh').src='V3_'+name+'.png';el('note').textContent=text;split(50)}
+}
+el('menu').firstElementChild.click();
+function drag(e){const r=look.getBoundingClientRect();split(100*(e.clientX-r.left)/r.width)}
+look.onpointerdown=e=>{look.setPointerCapture(e.pointerId);drag(e)};look.onpointermove=e=>{if(look.hasPointerCapture(e.pointerId))drag(e)};
+range.oninput=()=>split(+range.value);el('v2').onclick=()=>split(100);el('v3').onclick=()=>split(0);el('both').onclick=()=>split(50);
+</script></html>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>黄巾余烬 · 秋风</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101419;color:#ece5d4;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{width:min(96vw,1620px);margin:3vh auto}header,footer,nav{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}h1{font:600 26px "SimSun",serif;letter-spacing:3px;margin:4px 0 14px}small{font-size:12px;letter-spacing:2px;color:#c8ac74}button,a{padding:7px 15px;border:1px solid #504c45;border-radius:6px;background:#171e22;color:#e2d5b6;font:inherit;cursor:pointer;text-decoration:none}button.active{background:#debb7d;color:#22221b}#stage{overflow:hidden;background:#06090b;position:relative;margin:12px auto;aspect-ratio:16/9;width:min(100%,133vh);border-radius:5px}video{display:block;width:100%;height:100%;transform-origin:0 0;transition:transform .45s cubic-bezier(.2,.72,.25,1)}#bar{display:flex;gap:16px;align-items:center;max-width:133vh;margin:10px auto}input{flex:1;min-width:0;accent-color:#debb7d}output{font-variant-numeric:tabular-nums}footer{margin-top:18px;color:#98aaa8;font-size:13px}#stage:fullscreen{width:100%;height:100%;display:grid;place-items:center}#stage:fullscreen video{object-fit:cover}button:focus-visible{outline:2px solid #f2ddb7}@media(max-width:620px){button{font-size:13px;padding:5px 8px}output{font-size:12px}}@media(prefers-reduced-motion:reduce){video{transition:none}}
+</style>
+<main><header><div><small>三国斗阵　 /　 第一章</small><h1>黄巾余烬 · 秋风</h1></div><nav id="shots"></nav></header>
+<div id="stage"><video id="film" src="Embers-Wind.mp4" muted autoplay loop playsinline preload="auto"></video></div>
+<div id="bar"><button id="play">播放</button><input aria-label="播放进度" id="seek" type="range" min="0" max="7.95833" value="0" step="0.0416667"><output id="clock">0.00 / 8 s</output><button id="speed">半速</button><button id="full">全屏</button></div>
+<footer><span>Blender 场景预演　·　1920 × 1080　·　24 帧 / 秒　·　无声循环</span><a href="Embers-Wind.mp4">单独打开视频 ↗</a></footer></main>
+<script>
+const el=id=>document.getElementById(id),v=el('film');
+for(const [name,z,x,y] of [['战场',1,0,0],['柿树与落叶',2.65,0,0],['风旗与余烬',2.52,1,0],['溪石与芒草',2.4,1,1]]){let b=document.createElement('button');b.textContent=name;b.onclick=()=>{for(const n of el('shots').children)n.classList.toggle('active',n===b);v.style.transform='translate('+(-100*x*(z-1))+'%,'+(-100*y*(z-1))+'%) scale('+z+')'};el('shots').append(b)}
+el('shots').firstChild.click();const toggle=()=>v.paused?v.play():v.pause();v.onclick=el('play').onclick=toggle;
+v.onplay=()=>el('play').textContent='暂停';v.onpause=()=>el('play').textContent='播放';
+el('seek').oninput=e=>v.currentTime=Number(e.target.value);
+v.ontimeupdate=()=>{el('seek').value=v.currentTime;el('clock').textContent=v.currentTime.toFixed(2)+' / 8 s'};
+el('speed').onclick=()=>{v.playbackRate=v.playbackRate===1?.5:1;el('speed').textContent=v.playbackRate===1?'半速':'原速'};
+el('full').onclick=()=>el('stage').requestFullscreen();
+document.onkeydown=e=>{if(e.code==='Space'&&e.target.tagName==='BODY'){e.preventDefault();toggle()}};
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)v.pause();
+</script></html>
