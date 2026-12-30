@@ -51,11 +51,13 @@ def main(project):
     encounter = read(m + 'tables/关卡怪物部署表-关卡1-出怪表.json')
     expected = {(int(row[1]), int(row[2])) for row in encounter['table_data']['data'][2:] if row[0]}
     assert coverage == expected and len(coverage) == len(values)
+    unequal_first_wave = []
     for row in values:
         assert row['关卡编号'] == '1'
         assert 0 < Decimal(row['快档秒数']) < Decimal(row['中档秒数'])
         if int(row['波次']) == 1:
-            assert len({Decimal(row[k + '徽章']) for k in ('快', '中', '保底')}) == 1
+            if len({Decimal(row[k + '徽章']) for k in ('快', '中', '保底')}) != 1:
+                unequal_first_wave.append(row['难度'])
 
     wave = read(m + 'global_trigger/function/new/功能执行/处理波次货币奖励.json')
     assert wave['valid'] is True
@@ -66,13 +68,20 @@ def main(project):
     whiteboard = read(m + 'ui/动态白板(勿删).json')
     timeline_kind = '战斗_波次奖励卷轴揭晓'
     timeline_id, timeline = next((k, a) for k, a in whiteboard['anim_data'].items() if a.get('anim_name') == timeline_kind)
+    assert whiteboard['ui_anims'].count(timeline_id)==1
+    assert read(m+'uianim.json')[timeline_id]==timeline, 'Map-level wave animation differs from the UI board'
     assert timeline['max_frame'] == 60 and timeline['f_rt'] == 30 and not timeline['lp']
     widget = child(whiteboard, '波次奖励演出')
     assert widget['visible'] is False
-    assert all(not n.get('swallow_touches') and not n.get('event_list') for n in walk(widget) if 'uid' in n)
-    track = next(t for t in timeline['dt'] if t['name'] == widget['uid'])
-    visibility = next(x for x in track['dt'] if x['tp'] == 5)
-    assert visibility['dt']['0']['val'] is True and visibility['dt']['60']['val'] is False
+    assert {n['name'] for n in walk(widget) if n.get('swallow_touches')} == {'本波确认继续','波次结算遮罩'}
+    ack=child(widget,'本波确认继续')
+    assert ack['event_list'][0]['type']==30 and ack['event_list'][0]['enabled']
+    parent=read(m+'global_trigger/trigger/关卡初始化内容/universe01.json')
+    gate,=(t for t in parent['sub_trigger'].values() if t['trigger_name']=='本波结算_确认后推进或重试')
+    assert gate['event'][0]['args_list'][0]['args_list']==[ack['event_list'][0]['name']]
+    assert sum(n.get('args_list',[]).count(gate['trigger_id']) for n in walk(parent['action']))==1
+    assert all(t['name'] != widget['uid'] for t in timeline['dt'])
+    assert all(p['dt']['60']['val']==1 for t in timeline['dt'] for p in t['dt'] if p['tp']==4)
     play, = (n for n in walk(wave) if n.get('action_type') == 'PLAY_UI_COMP_ANIM_NEW'
              and n['args_list'][1]['args_list'] == [timeline_id])
     assert play['op_arg'][1]['args_list'] == [60]
@@ -105,8 +114,9 @@ def main(project):
     assert eca['action'].count(listener['trigger_id']) == 1
     event = listener['event'][0]['args_list'][0]['args_list'][0]
     assert any(n['name'] == event for n in button['event_list'])
-    print(f'PASS: {len(rows)} wave configurations, 3 currency grants, 60-frame scroll, centered report, '
+    print(f'UI bindings checked: {len(rows)} wave configurations, 3 currency grants, 60-frame scroll, centered report, '
           f'{len(report_paths)} native prefab bindings, one exit registration. Read-only; not an engine test.')
+    assert not unequal_first_wave, f'Unequal first-wave badge tiers for difficulties {unequal_first_wave}'
 
 
 if __name__ == '__main__':
